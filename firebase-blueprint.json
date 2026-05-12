@@ -1,0 +1,84 @@
+{
+  "entities": {
+    "users": {
+      "title": "User",
+      "description": "System users with roles",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "format": "email" },
+        "name": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "professor", "student"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "subjects": {
+      "title": "Subject",
+      "description": "University subjects",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "name": { "type": "string" },
+        "credits": { "type": "number" },
+        "semester": { "type": "number" },
+        "professorId": { "type": "string", "description": "UID of the professor" },
+        "description": { "type": "string" },
+        "career": { "type": "string" }
+      },
+      "required": ["code", "name", "credits", "semester"]
+    },
+    "students": {
+      "title": "Student",
+      "description": "Student profiles",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "enrollmentId": { "type": "string" },
+        "career": { "type": "string" },
+        "semester": { "type": "number" },
+        "email": { "type": "string" },
+        "contact": { "type": "string" }
+      },
+      "required": ["userId", "name", "enrollmentId"]
+    },
+    "professors": {
+      "title": "Professor",
+      "description": "Professor profiles",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "documentId": { "type": "string" },
+        "career": { "type": "string" },
+        "email": { "type": "string" },
+        "contact": { "type": "string" }
+      },
+      "required": ["userId", "name", "documentId"]
+    },
+    "grades": {
+      "title": "Grade",
+      "description": "Student grades for subjects",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string" },
+        "subjectId": { "type": "string" },
+        "partial1": { "type": "number" },
+        "partial2": { "type": "number" },
+        "final": { "type": "number" },
+        "average": { "type": "number" },
+        "status": { "type": "string", "enum": ["approved", "failed"] },
+        "semester": { "type": "string" }
+      },
+      "required": ["studentId", "subjectId"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": { "schema": "users", "description": "User profiles" },
+    "/subjects/{subjectId}": { "schema": "subjects", "description": "Available subjects" },
+    "/students/{studentId}": { "schema": "students", "description": "Student details" },
+    "/professors/{professorId}": { "schema": "professors", "description": "Professor details" },
+    "/grades/{gradeId}": { "schema": "grades", "description": "Academic grades" }
+  }
+}

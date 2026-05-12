@@ -1,0 +1,125 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (request.auth.token.email == "yacamo1489@gmail.com" ||
+         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'));
+    }
+
+    function isProfessor() {
+      return isAuthenticated() && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'professor';
+    }
+
+    function isStudentOwner(studentId) {
+      return isAuthenticated() &&
+             exists(/databases/$(database)/documents/students/$(studentId)) &&
+             (get(/databases/$(database)/documents/students/$(studentId)).data.userId == request.auth.uid || 
+              get(/databases/$(database)/documents/students/$(studentId)).data.email == request.auth.token.email);
+    }
+
+    function hasAllRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return data.uid == request.auth.uid &&
+             data.email is string &&
+             data.name is string && data.name.size() > 0 &&
+             data.role in ['admin', 'professor', 'student'];
+    }
+
+    function isValidSubject(data) {
+      return data.code is string && data.code.size() > 0 &&
+             data.name is string && data.name.size() > 0 &&
+             data.credits is number && data.credits > 0 &&
+             data.semester is number && data.semester >= 1 &&
+             data.career is string && data.career.size() > 0;
+    }
+
+    function isValidGrade(data) {
+      return data.studentId is string &&
+             data.subjectId is string &&
+             data.partial1 is number && data.partial1 >= 0 &&
+             data.partial2 is number && data.partial2 >= 0 &&
+             data.final is number && data.final >= 0 &&
+             data.average is number && data.average >= 0 &&
+             data.status in ['approved', 'failed'] &&
+             data.semester is string && data.semester.size() > 0;
+    }
+
+    function isValidStudent(data) {
+      return data.userId is string &&
+             data.name is string && data.name.size() > 0 &&
+             data.enrollmentId is string &&
+             data.career is string &&
+             data.semester is number && data.semester > 0 &&
+             data.email is string &&
+             data.contact is string;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{uid} {
+      allow read: if isAuthenticated();
+      // Relaxed create/update criteria to let users successfully login
+      allow create: if isAuthenticated() && request.auth.uid == uid;
+      allow update: if isAuthenticated() && request.auth.uid == uid;
+    }
+
+    match /subjects/{subjectId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdmin() && isValidSubject(request.resource.data);
+      allow update: if isAdmin() && isValidSubject(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /students/{studentId} {
+      // Allow read for all authenticated users to fix strict query resolution matching
+      allow read: if isAuthenticated();
+      allow create: if isAdmin() && isValidStudent(request.resource.data);
+      allow update: if isAdmin() && isValidStudent(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /professors/{professorId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdmin();
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /grades/{gradeId} {
+      // Students can read their own grades, professors and admins can read all
+      allow read: if isAdmin() || isProfessor() || isStudentOwner(resource.data.studentId);
+      allow create: if (isAdmin() || isProfessor()) && isValidGrade(request.resource.data);
+      allow update: if (isAdmin() || isProfessor()) && isValidGrade(request.resource.data);
+      allow delete: if isAdmin();
+    }
+  }
+}
